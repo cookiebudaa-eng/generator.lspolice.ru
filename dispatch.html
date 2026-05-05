@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>LSPD Advanced MDT v2.0</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #020617;
+            --panel-bg: #0f172a;
+            --border: #1e293b;
+            --accent: #3b82f6;
+            --danger: #ef4444;
+            --success: #22c55e;
+            --warning: #f59e0b;
+            --text: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+
+        * { box-sizing: border-box; outline: none; }
+        body {
+            margin: 0;
+            font-family: 'Inter', sans-serif;
+            background: var(--bg-dark);
+            color: var(--text);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* HEADER */
+        header {
+            height: 60px;
+            background: var(--panel-bg);
+            border-bottom: 2px solid var(--accent);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 20px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            z-index: 100;
+        }
+
+        .logo { font-weight: 800; letter-spacing: 2px; color: var(--accent); font-size: 1.2rem; }
+        .system-time { font-family: 'JetBrains Mono'; font-size: 1.1rem; color: var(--success); }
+
+        /* MAIN LAYOUT */
+        .container {
+            display: grid;
+            grid-template-columns: 320px 1fr 350px;
+            height: calc(100vh - 60px);
+        }
+
+        /* LEFT PANEL: Units & Dispatch */
+        .sidebar {
+            background: var(--panel-bg);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .panel-header {
+            padding: 15px;
+            background: rgba(255,255,255,0.03);
+            border-bottom: 1px solid var(--border);
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 0.8rem;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .scrollable { overflow-y: auto; flex: 1; padding: 10px; }
+
+        /* UNIT CARD */
+        .unit-card {
+            background: rgba(30, 41, 59, 0.5);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 10px;
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+        .unit-card:hover { border-color: var(--accent); background: rgba(30, 41, 59, 0.8); }
+        .unit-card.active { border-color: var(--accent); box-shadow: 0 0 10px rgba(59, 130, 246, 0.3); }
+
+        .unit-header { display: flex; justify-content: space-between; margin-bottom: 8px; }
+        .unit-name { font-weight: 700; color: var(--accent); }
+        .unit-status { font-size: 0.75rem; padding: 2px 6px; border-radius: 4px; font-weight: bold; }
+        
+        /* Status Colors */
+        .st-10-8 { background: var(--success); color: white; } /* Available */
+        .st-10-6 { background: var(--warning); color: black; } /* Busy */
+        .st-10-7 { background: var(--danger); color: white; }  /* Off duty */
+        .st-10-99 { background: #9333ea; color: white; }      /* Emergency */
+
+        /* CENTER: MAP */
+        .map-container {
+            position: relative;
+            background: #000;
+            overflow: hidden;
+        }
+        .map-image {
+            width: 100%;
+            height: 100%;
+            background: url('https://www.upload.ee/image/19316663/__________.png') center/cover;
+            opacity: 0.6;
+            filter: contrast(1.2) brightness(0.8);
+        }
+        .map-overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            background: radial-gradient(circle, transparent 20%, rgba(2, 6, 23, 0.8) 100%);
+        }
+
+        .marker {
+            position: absolute;
+            padding: 4px 8px;
+            background: var(--accent);
+            color: white;
+            border-radius: 4px;
+            font-size: 10px;
+            font-weight: bold;
+            pointer-events: auto;
+            cursor: move;
+            box-shadow: 0 0 10px rgba(0,0,0,0.5);
+            white-space: nowrap;
+            z-index: 10;
+        }
+        .marker::after {
+            content: '';
+            position: absolute;
+            bottom: -5px; left: 50%;
+            border-left: 5px solid transparent;
+            border-right: 5px solid transparent;
+            border-top: 5px solid var(--accent);
+            transform: translateX(-50%);
+        }
+
+        /* RIGHT PANEL: Info & Database */
+        .info-panel {
+            background: var(--panel-bg);
+            border-left: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .db-search {
+            padding: 15px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        input, select, textarea {
+            width: 100%;
+            background: var(--bg-dark);
+            border: 1px solid var(--border);
+            color: white;
+            padding: 10px;
+            border-radius: 5px;
+            margin-top: 5px;
+            font-family: inherit;
+        }
+
+        .btn {
+            background: var(--accent);
+            color: white;
+            border: none;
+            padding: 10px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: 600;
+            margin-top: 10px;
+            transition: opacity 0.2s;
+            text-align: center;
+            text-transform: uppercase;
+            font-size: 0.8rem;
+        }
+        .btn:hover { opacity: 0.8; }
+        .btn-danger { background: var(--danger); }
+
+        /* INCIDENTS (Calls) */
+        .call-card {
+            background: #1e1b4b;
+            border-left: 4px solid var(--danger);
+            padding: 12px;
+            margin-bottom: 10px;
+            border-radius: 4px;
+            animation: pulse-red 2s infinite;
+        }
+        @keyframes pulse-red {
+            0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
+            70% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+
+        /* TERMINAL LOG */
+        .terminal {
+            background: #000;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.7rem;
+            padding: 10px;
+            height: 150px;
+            overflow-y: auto;
+            color: var(--success);
+            border-top: 1px solid var(--border);
+        }
+
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="logo">LSPD // MDT TERMINAL <small style="font-size: 0.6rem; vertical-align: middle;">V2.0.4</small></div>
+    <div class="system-time" id="clock">00:00:00</div>
+</header>
+
+<div class="container">
+    <!-- LEFT -->
+    <div class="sidebar">
+        <div class="panel-header">Активные Юниты <span id="unit-count">0</span></div>
+        <div class="scrollable" id="units-list"></div>
+        
+        <div class="panel-header">Активные Вызовы</div>
+        <div class="scrollable" id="calls-list"></div>
+    </div>
+
+    <!-- CENTER -->
+    <div class="map-container" id="map-area">
+        <div class="map-image"></div>
+        <div class="map-overlay"></div>
+        <!-- Markers will be here -->
+    </div>
+
+    <!-- RIGHT -->
+    <div class="info-panel">
+        <div class="panel-header">База Данных (NCIC)</div>
+        <div class="db-search">
+            <input type="text" id="db-input" placeholder="Имя Фамилия / Номер авто...">
+            <div class="btn" onclick="searchDB()">Запрос в базу</div>
+            <div id="db-results" style="margin-top: 15px; font-size: 0.85rem; line-height: 1.6;">
+                <span style="color: var(--text-muted)">Ожидание запроса...</span>
+            </div>
+        </div>
+
+        <div class="panel-header">Диспетчеризация</div>
+        <div class="scrollable">
+            <input id="call-type" placeholder="Код вызова (напр. 211)">
+            <textarea id="call-desc" placeholder="Описание ситуации..." rows="3"></textarea>
+            <div class="btn" onclick="dispatchCall()">Выслать вызов</div>
+            
+            <div id="selected-unit-info" style="margin-top: 20px; padding: 10px; background: rgba(255,255,255,0.05); border-radius: 5px; display: none;">
+                <h4 id="sel-name" style="margin:0 0 10px 0; color: var(--accent);"></h4>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 5px;">
+                    <div class="btn st-10-8" onclick="setStatus('10-8')">10-8</div>
+                    <div class="btn st-10-6" onclick="setStatus('10-6')">10-6</div>
+                    <div class="btn st-10-7" onclick="setStatus('10-7')">10-7</div>
+                    <div class="btn st-10-99" onclick="setStatus('10-99')">10-99</div>
+                </div>
+                <div class="btn btn-danger" onclick="deleteUnit()">Удалить из системы</div>
+            </div>
+        </div>
+
+        <div class="terminal" id="terminal-log">
+            [SYS] System initialized...<br>
+            [SYS] Connected to LSPD Central Server...
+        </div>
+    </div>
+</div>
+
+<!-- Audio for alerts (fake beep) -->
+<audio id="alert-sound" src="https://actions.google.com/sounds/v1/alarms/beep_short.ogg"></audio>
+
+<script>
+    /* CONFIG & DATA */
+    let state = {
+        units: [
+            { id: 1, name: "1-ADAM-12", status: "10-8", x: 150, y: 200, officer: "J. Doe" },
+            { id: 2, name: "2-LINCOLN-5", status: "10-6", x: 400, y: 350, officer: "S. Miller" },
+            { id: 3, name: "AIR-1", status: "10-8", x: 600, y: 150, officer: "W. Wright" }
+        ],
+        calls: [],
+        selectedUnitId: null,
+        dragTarget: null
+    };
+
+    /* CLOCK */
+    setInterval(() => {
+        document.getElementById("clock").innerText = new Date().toLocaleTimeString('ru-RU');
+    }, 1000);
+
+    /* LOGGING */
+    function log(msg) {
+        const term = document.getElementById("terminal-log");
+        const time = new Date().toLocaleTimeString('ru-RU');
+        term.innerHTML += `<br>[${time}] ${msg}`;
+        term.scrollTop = term.scrollHeight;
+    }
+
+    /* RENDERING */
+    function render() {
+        // Render Units
+        const unitsList = document.getElementById("units-list");
+        unitsList.innerHTML = "";
+        state.units.forEach(u => {
+            const card = document.createElement("div");
+            card.className = `unit-card ${state.selectedUnitId === u.id ? 'active' : ''}`;
+            card.innerHTML = `
+                <div class="unit-header">
+                    <span class="unit-name">${u.name}</span>
+                    <span class="unit-status st-${u.status.toLowerCase()}">${u.status}</span>
+                </div>
+                <div style="font-size: 0.75rem; color: var(--text-muted)">Офицер: ${u.officer}</div>
+            `;
+            card.onclick = () => selectUnit(u.id);
+            unitsList.appendChild(card);
+        });
+
+        // Render Markers
+        const mapArea = document.getElementById("map-area");
+        document.querySelectorAll(".marker").forEach(m => m.remove());
+        state.units.forEach(u => {
+            const m = document.createElement("div");
+            m.className = "marker";
+            m.style.left = u.x + "px";
+            m.style.top = u.y + "px";
+            m.innerText = u.name;
+            m.onmousedown = (e) => { state.dragTarget = u.id; e.stopPropagation(); };
+            mapArea.appendChild(m);
+        });
+
+        // Render Calls
+        const callsList = document.getElementById("calls-list");
+        callsList.innerHTML = "";
+        state.calls.forEach((c, idx) => {
+            const el = document.createElement("div");
+            el.className = "call-card";
+            el.innerHTML = `
+                <div style="font-weight: bold; margin-bottom: 5px;">CODE: ${c.type}</div>
+                <div style="font-size: 0.8rem;">${c.desc}</div>
+                <div class="btn" style="padding: 5px; font-size: 0.7rem;" onclick="assignCall(${idx})">Назначить юнит</div>
+            `;
+            callsList.appendChild(el);
+        });
+
+        document.getElementById("unit-count").innerText = state.units.length;
+    }
+
+    /* ACTIONS */
+    function selectUnit(id) {
+        state.selectedUnitId = id;
+        const unit = state.units.find(u => u.id === id);
+        const infoBox = document.getElementById("selected-unit-info");
+        infoBox.style.display = "block";
+        document.getElementById("sel-name").innerText = unit.name;
+        render();
+    }
+
+    function setStatus(status) {
+        if (!state.selectedUnitId) return;
+        const unit = state.units.find(u => u.id === state.selectedUnitId);
+        unit.status = status;
+        log(`Unit ${unit.name} changed status to ${status}`);
+        render();
+    }
+
+    function dispatchCall() {
+        const type = document.getElementById("call-type").value;
+        const desc = document.getElementById("call-desc").value;
+        if (!type || !desc) return;
+
+        state.calls.push({ type, desc });
+        document.getElementById("call-type").value = "";
+        document.getElementById("call-desc").value = "";
+        
+        document.getElementById("alert-sound").play();
+        log(`NEW CALL: ${type} - ${desc}`);
+        render();
+    }
+
+    function assignCall(idx) {
+        if (!state.selectedUnitId) return alert("Выберите юнит для назначения!");
+        const unit = state.units.find(u => u.id === state.selectedUnitId);
+        const call = state.calls[idx];
+        
+        log(`Unit ${unit.name} assigned to ${call.type}`);
+        unit.status = "10-6";
+        state.calls.splice(idx, 1);
+        render();
+    }
+
+    function searchDB() {
+        const val = document.getElementById("db-input").value.toUpperCase();
+        const results = document.getElementById("db-results");
+        results.innerHTML = "Поиск в архивах NCIC...";
+        
+        setTimeout(() => {
+            if(val.includes("JOHN")) {
+                results.innerHTML = `<span style="color: var(--danger)">[!] ВНИМАНИЕ:</span><br>Имя: John Doe<br>Статус: В РОЗЫСКЕ<br>Статья: Вооруженное ограбление.`;
+            } else {
+                results.innerHTML = `<span style="color: var(--success)">[+] ЗАПРОС ЧИСТ:</span><br>Записей по "${val}" не найдено.`;
+            }
+        }, 800);
+    }
+
+    function deleteUnit() {
+        state.units = state.units.filter(u => u.id !== state.selectedUnitId);
+        state.selectedUnitId = null;
+        document.getElementById("selected-unit-info").style.display = "none";
+        log("Unit removed from system");
+        render();
+    }
+
+    /* MOUSE EVENTS FOR MAP */
+    document.onmousemove = (e) => {
+        if (state.dragTarget) {
+            const unit = state.units.find(u => u.id === state.dragTarget);
+            const rect = document.getElementById("map-area").getBoundingClientRect();
+            unit.x = e.clientX - rect.left - 30;
+            unit.y = e.clientY - rect.top - 10;
+            render();
+        }
+    };
+
+    document.onmouseup = () => { state.dragTarget = null; };
+
+    /* INIT */
+    render();
+</script>
+
+</body>
+</html>
